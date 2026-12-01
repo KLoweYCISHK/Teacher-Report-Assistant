@@ -13,7 +13,9 @@ import { PROGRESS_PERIODS, bankCategory as baseBankCategory, ADMIN_CATEGORY_IDS,
 // Copy comments as a plain bulleted list so ManageBac uses its own bullet points.
 function listHtml(items) {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<ul>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  // Wrapped in a full document (like Word does) so ManageBac keeps only the list.
+  // Without the <body>, Chrome's added <meta> tag becomes an empty line above the bullets.
+  return `<html><head><meta charset="utf-8"></head><body><!--StartFragment--><ul>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul><!--EndFragment--></body></html>`;
 }
 
 // Uses a copy event so the list reaches the clipboard exactly as written.
