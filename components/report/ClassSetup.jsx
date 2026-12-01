@@ -9,11 +9,12 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   BookOpen, Calendar, Users, Plus, Trash2, ArrowRight,
-  Briefcase, Filter, FileText, Check, Upload, Sparkles, FileSpreadsheet, Download
+  Briefcase, Filter, FileText, Check, Upload, Sparkles, FileSpreadsheet, Download,
+  Settings, ChevronDown, ChevronRight
 } from "lucide-react";
 import { REPORT_PERIODS, REQUIRED_CATEGORY_IDS, getCategories, getOptionalCategories, isChineseDept, isChineseSubject } from "@/lib/constants";
 import { readClassList } from "@/lib/importClassList";
-import { deptUsesPlt as departmentUsesPlt } from "@/lib/useReportData";
+import PltApplyModal from "@/components/report/PltApplyModal";
 
 
 export default function ClassSetup({
@@ -27,7 +28,8 @@ export default function ClassSetup({
   onOpenImport,
   onExportBank,
 }) {
-  const [pltBusy, setPltBusy] = useState(false);
+  const [showDeptSettings, setShowDeptSettings] = useState(false);
+  const [showPltModal, setShowPltModal] = useState(false);
   const [namesInput, setNamesInput] = useState("");
   const [className, setClassName] = useState("");
   const [isCreatingSubject, setIsCreatingSubject] = useState(false);
@@ -119,21 +121,14 @@ export default function ClassSetup({
     }
   };
 
-  // PLT Generated comments go to every subject in the chosen department
-  // Once chosen, subjects added to the department later get them automatically
-  const deptUsesPlt = departmentUsesPlt(selectedDept, subjects);
+  // PLT Generated comments: kept behind "Department settings" and a confirmation panel
+  // so they can't be applied by accident
+  const pltCount = filteredSubjects.filter(s => s.atl_source === "plt").length;
 
-  const handleApplyPlt = async () => {
+  const openPlt = () => {
     if (!selectedDept) return;
     if (filteredSubjects.length === 0) { alert(`There are no subjects in ${selectedDept.name} yet.`); return; }
-    const n = filteredSubjects.length;
-    if (!confirm(
-      `Add the PLT Generated Attitude to Learning and Homework comments to all ${n} subject${n === 1 ? "" : "s"} in ${selectedDept.name}?\n\n` +
-      "Any Attitude to Learning and Homework comments these subjects already have (all progress reports) will be replaced."
-    )) return;
-    setPltBusy(true);
-    await onApplyPlt(filteredSubjects.map(s => s.id));
-    setPltBusy(false);
+    setShowPltModal(true);
   };
 
   const canStart = selectedSubject && namesInput.trim() && reportPeriod && (!showSharedConfig || hasSelectedOptional);
@@ -157,6 +152,7 @@ export default function ClassSetup({
                 setSelectedDept(dept);
                 setSelectedSubject(null);
                 setIsCreatingSubject(false);
+                setShowDeptSettings(false);
               }}
             >
               <SelectTrigger className="flex-1"><SelectValue placeholder="Choose Department" /></SelectTrigger>
@@ -180,17 +176,35 @@ export default function ClassSetup({
             )}
           </div>
           {selectedDept && (
-            <div className="flex items-center gap-3 flex-wrap pt-1">
-              <Button variant="outline" size="sm" className="text-purple-700 text-xs" onClick={handleApplyPlt} disabled={pltBusy}>
-                <Sparkles className="w-3 h-3 mr-1" />
-                {pltBusy ? "Adding..." : deptUsesPlt ? "Update PLT Generated Comments" : "PLT Generated Comments"}
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {deptUsesPlt
-                  ? `All ${selectedDept.name} subjects use the PLT Attitude to Learning and Homework comments, including any new subjects you add.`
-                  : `Add the PLT Attitude to Learning and Homework comments to every ${selectedDept.name} subject.`}
-              </span>
+            <div className="pt-1">
+              <button
+                onClick={() => setShowDeptSettings(v => !v)}
+                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+              >
+                <Settings className="w-3 h-3" /> Department settings
+                {showDeptSettings ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              </button>
+              {showDeptSettings && (
+                <div className="mt-2 p-3 border rounded-lg bg-muted/40 flex items-center gap-3 flex-wrap">
+                  <Button variant="outline" size="sm" className="text-purple-700 text-xs" onClick={openPlt}>
+                    <Sparkles className="w-3 h-3 mr-1" /> PLT Generated Comments
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {pltCount > 0
+                      ? `${pltCount} of ${filteredSubjects.length} ${selectedDept.name} subject${filteredSubjects.length === 1 ? "" : "s"} use the PLT Attitude to Learning and Homework comments.`
+                      : `No ${selectedDept.name} subjects use the PLT comments yet.`}
+                  </span>
+                </div>
+              )}
             </div>
+          )}
+          {showPltModal && selectedDept && (
+            <PltApplyModal
+              department={selectedDept}
+              subjects={filteredSubjects}
+              onClose={() => setShowPltModal(false)}
+              onConfirm={onApplyPlt}
+            />
           )}
         </div>
 
