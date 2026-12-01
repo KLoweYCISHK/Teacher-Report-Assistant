@@ -127,7 +127,7 @@ export default function StudentStep({
     const bulletText = activeCommentTexts.map(t => `• ${t}`).join("\n");
     // Copy as a real bulleted list (HTML) so it pastes as proper bullets into the school system
     const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const html = `<ul>${activeCommentTexts.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    const html = `<ul style="margin:0;padding-left:1.5em">${activeCommentTexts.map(t => `<li style="margin:0">${esc(t)}</li>`).join("")}</ul>`;
     const write = window.ClipboardItem
       ? navigator.clipboard.write([new ClipboardItem({
           "text/html": new Blob([html], { type: "text/html" }),

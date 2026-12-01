@@ -21,7 +21,7 @@ export default function ResultPanel({ prompt, onStartOver }) {
     const text = comments.map(c => `• ${c}`).join("\n");
     // Copy as a real bulleted list (HTML) so it pastes as proper bullets into the school system
     const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const html = `<ul>${comments.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+    const html = `<ul style="margin:0;padding-left:1.5em">${comments.map(c => `<li style="margin:0">${esc(c)}</li>`).join("")}</ul>`;
     const write = window.ClipboardItem
       ? navigator.clipboard.write([new ClipboardItem({
           "text/html": new Blob([html], { type: "text/html" }),
