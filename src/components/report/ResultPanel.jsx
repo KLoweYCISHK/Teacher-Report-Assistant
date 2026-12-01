@@ -4,11 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Download, CheckCircle, Copy, Check, RotateCcw } from "lucide-react";
 
 // Copy comments as a plain bulleted list so ManageBac uses its own bullet points.
+// The list is labelled as Word content, because ManageBac replaces its empty
+// starting line when pasting from Word but leaves it above a plain web list.
 function listHtml(items) {
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  // Wrapped in a full document (like Word does) so ManageBac keeps only the list.
-  // Without the <body>, Chrome's added <meta> tag becomes an empty line above the bullets.
-  return `<html><head><meta charset="utf-8"></head><body><!--StartFragment--><ul>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul><!--EndFragment--></body></html>`;
+  const lis = items.map(t => `<li class=MsoNormal style='mso-list:l0 level1 lfo1'>${esc(t)}<o:p></o:p></li>`).join("");
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><meta name=ProgId content=Word.Document><meta name=Generator content="Microsoft Word 15"></head><body lang=EN-GB><!--StartFragment--><ul>${lis}</ul><!--EndFragment--></body></html>`;
 }
 
 // Uses a copy event so the list reaches the clipboard exactly as written.
