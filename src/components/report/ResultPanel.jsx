@@ -3,6 +3,51 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Download, CheckCircle, Copy, Check, RotateCcw } from "lucide-react";
 
+// Copy comments in the same format Microsoft Word uses for a bulleted list.
+// School-system editors turn this into a clean list with no blank line above it,
+// exactly as they do when pasting from the downloaded Word document.
+function wordListHtml(items) {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const n = items.length;
+  const paras = items.map((t, i) => {
+    const cls = n === 1 ? "MsoListParagraph" : i === 0 ? "MsoListParagraphCxSpFirst" : i === n - 1 ? "MsoListParagraphCxSpLast" : "MsoListParagraphCxSpMiddle";
+    return `<p class=${cls} style='margin-top:0cm;margin-right:0cm;margin-bottom:0cm;margin-left:36.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-fareast-font-family:Symbol;mso-bidi-font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>${esc(t)}<o:p></o:p></p>`;
+  }).join("\r\n");
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta http-equiv=Content-Type content="text/html; charset=utf-8"><meta name=ProgId content=Word.Document><meta name=Generator content="Microsoft Word 15"><style><!-- p.MsoListParagraph, p.MsoListParagraphCxSpFirst, p.MsoListParagraphCxSpMiddle, p.MsoListParagraphCxSpLast {margin:0cm;margin-left:36.0pt;} @list l0:level1 {mso-level-number-format:bullet;mso-level-text:\\F0B7;mso-level-tab-stop:none;mso-level-number-position:left;text-indent:-18.0pt;font-family:Symbol;} --></style></head><body lang=EN-GB><!--StartFragment-->${paras}<!--EndFragment--></body></html>`;
+}
+
+// Uses a copy event so the Word-style HTML reaches the clipboard unchanged
+// (the newer clipboard API rewrites HTML and strips the Word markers).
+function copyComments(items) {
+  const plain = items.map(t => `• ${t}`).join("\n");
+  const html = wordListHtml(items);
+  return new Promise((resolve, reject) => {
+    const onCopy = e => {
+      e.clipboardData.setData("text/html", html);
+      e.clipboardData.setData("text/plain", plain);
+      e.preventDefault();
+    };
+    const holder = document.createElement("span");
+    holder.textContent = " ";
+    holder.style.position = "fixed";
+    holder.style.opacity = "0";
+    document.body.appendChild(holder);
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(holder);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.addEventListener("copy", onCopy, true);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    document.removeEventListener("copy", onCopy, true);
+    sel.removeAllRanges();
+    holder.remove();
+    if (ok) resolve();
+    else navigator.clipboard.writeText(plain).then(resolve, reject);
+  });
+}
+
 export default function ResultPanel({ prompt, onStartOver }) {
   const [copiedName, setCopiedName] = useState(null);
 
@@ -18,17 +63,7 @@ export default function ResultPanel({ prompt, onStartOver }) {
     });
 
   const handleCopy = (name, comments) => {
-    const text = comments.map(c => `• ${c}`).join("\n");
-    // Copy as a real bulleted list (HTML) so it pastes as proper bullets into the school system
-    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const html = `<ul style="margin:0;padding-left:1.5em">${comments.map(c => `<li style="margin:0">${esc(c)}</li>`).join("")}</ul>`;
-    const write = window.ClipboardItem
-      ? navigator.clipboard.write([new ClipboardItem({
-          "text/html": new Blob([html], { type: "text/html" }),
-          "text/plain": new Blob([text], { type: "text/plain" }),
-        })])
-      : navigator.clipboard.writeText(text);
-    write.then(() => {
+    copyComments(comments).then(() => {
       setCopiedName(name);
       setTimeout(() => setCopiedName(null), 2000);
     });
