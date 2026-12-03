@@ -3,22 +3,21 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { X, Sparkles, AlertTriangle } from "lucide-react";
 
-
-// Asks whether the PLT Generated comments go to every subject in the department
-// or only to subjects the staff member ticks, then confirms before replacing anything.
+// One tick box per subject in the department. Ticked = uses the PLT Attitude to Learning
+// and Homework comments. Unticked = keeps its own comments and is never overwritten by PLT.
 export default function PltApplyModal({ department, subjects, onClose, onConfirm }) {
-  const [scope, setScope] = useState(null); // "all" | "some"
-  const [selected, setSelected] = useState([]);
+  const current = subjects.filter(s => s.atl_source === "plt").map(s => s.id);
+  const [selected, setSelected] = useState(current);
   const [busy, setBusy] = useState(false);
 
   const toggle = (id) => setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-  const targets = scope === "all" ? subjects.map(s => s.id) : selected;
-  const n = targets.length;
+  const turningOn = selected.filter(id => !current.includes(id));
+  const turningOff = current.filter(id => !selected.includes(id));
+  const nameOf = (id) => subjects.find(s => s.id === id)?.name || "";
 
   const handleConfirm = async () => {
-    if (n === 0) return;
     setBusy(true);
-    const ok = await onConfirm(targets);
+    const ok = await onConfirm(selected, turningOff);
     setBusy(false);
     if (ok !== false) onClose();
   };
@@ -36,72 +35,73 @@ export default function PltApplyModal({ department, subjects, onClose, onConfirm
         </div>
 
         <div className="p-6 flex-1 overflow-y-auto space-y-6">
-          <p className="text-sm font-bold">
-            Do you want to share all PLT comments with the subjects in this department, or choose certain subjects within {department.name}?
+          <p className="text-sm">
+            Tick the {department.name} subjects that use the PLT Attitude to Learning and Homework comments.
+            Untick a subject to keep its own comments.
           </p>
 
-          <div className="space-y-2">
-            <button
-              onClick={() => setScope("all")}
-              className={`w-full text-left p-3 border rounded-lg transition-colors ${scope === "all" ? "bg-accent/10 border-accent" : "hover:bg-muted"}`}
-            >
-              <span className="font-bold text-sm">All subjects in {department.name}</span>
-              <span className="block text-xs text-muted-foreground">{subjects.length} subject{subjects.length === 1 ? "" : "s"}</span>
-            </button>
-            <button
-              onClick={() => setScope("some")}
-              className={`w-full text-left p-3 border rounded-lg transition-colors ${scope === "some" ? "bg-accent/10 border-accent" : "hover:bg-muted"}`}
-            >
-              <span className="font-bold text-sm">Choose certain subjects</span>
-              <span className="block text-xs text-muted-foreground">Tick the subjects that should use the PLT comments</span>
-            </button>
-          </div>
-
-          {scope === "some" && (
-            <div>
-              <div className="flex justify-between items-end mb-2">
-                <label className="text-xs font-bold text-muted-foreground uppercase">Select Subjects</label>
-                <button
-                  onClick={() => setSelected(selected.length === subjects.length ? [] : subjects.map(s => s.id))}
-                  className="text-xs font-bold text-accent hover:underline"
-                >
-                  {selected.length === subjects.length ? "Deselect All" : "Select All"}
-                </button>
-              </div>
-              <div className="space-y-2">
-                {subjects.map(s => (
+          <div>
+            <div className="flex justify-between items-end mb-2">
+              <label className="text-xs font-bold text-muted-foreground uppercase">Subjects</label>
+              <button
+                onClick={() => setSelected(selected.length === subjects.length ? [] : subjects.map(s => s.id))}
+                className="text-xs font-bold text-accent hover:underline"
+              >
+                {selected.length === subjects.length ? "Untick All" : "Tick All"}
+              </button>
+            </div>
+            <div className="space-y-2">
+              {subjects.map(s => {
+                const on = selected.includes(s.id);
+                return (
                   <label
                     key={s.id}
                     className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
-                      selected.includes(s.id) ? "bg-accent/10 border-accent" : "bg-card hover:bg-muted"
+                      on ? "bg-accent/10 border-accent" : "bg-card hover:bg-muted"
                     }`}
                   >
-                    <Checkbox checked={selected.includes(s.id)} onCheckedChange={() => toggle(s.id)} />
-                    <span className={`font-medium text-sm ${selected.includes(s.id) ? "text-primary" : "text-muted-foreground"}`}>
+                    <Checkbox checked={on} onCheckedChange={() => toggle(s.id)} />
+                    <span className={`font-medium text-sm flex-1 ${on ? "text-primary" : "text-muted-foreground"}`}>
                       {s.name}
-                      {s.atl_source === "plt" && <span className="ml-2 text-xs text-purple-700">(already uses PLT)</span>}
+                    </span>
+                    <span className={`text-xs ${on ? "text-purple-700" : "text-muted-foreground"}`}>
+                      {on ? "PLT comments" : "Own comments"}
                     </span>
                   </label>
-                ))}
-              </div>
+                );
+              })}
             </div>
-          )}
+          </div>
 
-          {scope && (
+          {turningOn.length > 0 && (
             <div className="flex gap-2 text-xs bg-destructive/5 border border-destructive/20 rounded-lg p-3">
               <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
               <span>
-                The Attitude to Learning and Homework comments in the selected subject{n === 1 ? "" : "s"} will be replaced
+                <b>{turningOn.map(nameOf).join(", ")}</b>: Attitude to Learning and Homework comments will be replaced
                 with the PLT comments in every progress report. This cannot be undone.
               </span>
             </div>
+          )}
+          {turningOff.length > 0 && (
+            <div className="flex gap-2 text-xs bg-muted border rounded-lg p-3">
+              <AlertTriangle className="w-4 h-4 text-muted-foreground shrink-0" />
+              <span>
+                <b>{turningOff.map(nameOf).join(", ")}</b>: the PLT comments will be removed. Import this subject's own
+                Attitude to Learning and Homework comments afterwards (Import Excel).
+              </span>
+            </div>
+          )}
+          {selected.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Ticked subjects also get the latest PLT comments from the admin page.
+            </p>
           )}
         </div>
 
         <div className="p-6 border-t flex gap-2 justify-end">
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={handleConfirm} disabled={!scope || n === 0 || busy}>
-            {busy ? "Adding..." : n > 0 ? `Replace comments in ${n} subject${n === 1 ? "" : "s"}` : "Choose subjects"}
+          <Button onClick={handleConfirm} disabled={busy || (selected.length === 0 && turningOff.length === 0)}>
+            {busy ? "Saving..." : "Save"}
           </Button>
         </div>
       </div>

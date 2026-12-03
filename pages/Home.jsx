@@ -221,10 +221,15 @@ export default function Home() {
   };
 
   // Pull the admin (PLT) Attitude to Learning and Homework banks into the chosen subjects
-  const handleApplyPlt = async (subjectIds) => {
+  // Ticked subjects get the PLT bank; unticked ones that used it go back to their own comments
+  const handleApplyPlt = async (subjectIds, offIds = []) => {
     try {
-      await data.applyPltComments(subjectIds);
-      alert(`PLT Generated comments added to ${subjectIds.length} subject${subjectIds.length === 1 ? "" : "s"}.`);
+      if (offIds.length > 0) await data.removePltComments(offIds);
+      if (subjectIds.length > 0) await data.applyPltComments(subjectIds);
+      const parts = [];
+      if (subjectIds.length > 0) parts.push(`PLT comments added to ${subjectIds.length} subject${subjectIds.length === 1 ? "" : "s"}.`);
+      if (offIds.length > 0) parts.push(`PLT comments removed from ${offIds.length} subject${offIds.length === 1 ? "" : "s"}; import their own Attitude to Learning and Homework comments.`);
+      alert(parts.join("\n"));
       return true;
     } catch (e) {
       console.error(e);

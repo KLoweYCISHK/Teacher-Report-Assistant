@@ -121,8 +121,7 @@ export default function ClassSetup({
     }
   };
 
-  // PLT Generated comments: kept behind "Department settings" and a confirmation panel
-  // so they can't be applied by accident
+  // PLT Generated comments: each subject is ticked (uses PLT) or unticked (keeps its own)
   const pltCount = filteredSubjects.filter(s => s.atl_source === "plt").length;
 
   const openPlt = () => {
@@ -191,8 +190,8 @@ export default function ClassSetup({
                   </Button>
                   <span className="text-xs text-muted-foreground">
                     {pltCount > 0
-                      ? `${pltCount} of ${filteredSubjects.length} ${selectedDept.name} subject${filteredSubjects.length === 1 ? "" : "s"} use the PLT Attitude to Learning and Homework comments.`
-                      : `No ${selectedDept.name} subjects use the PLT comments yet.`}
+                      ? `${pltCount} of ${filteredSubjects.length} ${selectedDept.name} subject${filteredSubjects.length === 1 ? "" : "s"} use the PLT comments. Click to tick or untick subjects.`
+                      : `No ${selectedDept.name} subjects use the PLT comments.`}
                   </span>
                 </div>
               )}
